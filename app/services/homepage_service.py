@@ -23,7 +23,7 @@ def get_patients():  # ✅
     return {"patients": all_patients}
 
 @router.get("/report/{patient_id}")
-def get_report(patient_id: str): #✅ 
+def get_report(patient_id: str):  #✅ 
     db = get_firestore_db()
 
     # Fetch patient data from 'patients' collection
@@ -39,24 +39,33 @@ def get_report(patient_id: str): #✅
     mews_ref = db.collection('mews').where("patient_id", "==", patient_id)
     mews_docs = mews_ref.stream()
 
-    # Fetch related reports from 'mews' collection
+    # Fetch related reports from 'inspection_notes' collection
     note_ref = db.collection('inspection_notes').where("patient_id", "==", patient_id)
     note_docs = note_ref.stream()
 
+    # Convert mews documents into a list
     mews_reports = [{"mews_id": doc.id, **doc.to_dict()} for doc in mews_docs]
-    note_reports = [doc.to_dict() for doc in note_docs]
+
+    # Convert note documents into a dictionary where mews_id is the key
+    note_reports = [
+        {**doc.to_dict(), "report_id": doc.id}  # Add report_id (the document ID)
+        for doc in note_docs
+    ]
+    
     # Convert note_reports into a dictionary where mews_id is the key
     note_dict = {note["mews_id"]: note for note in note_reports if "mews_id" in note}
 
     # Merge mews_reports with corresponding note_reports based on mews_id
-    full_reports = [{**mews, **note_dict.get(mews["mews_id"], {})} for mews in mews_reports]
-
+    full_reports = [
+        {**mews, **note_dict.get(mews["mews_id"], {})} for mews in mews_reports
+    ]
 
     return {
         "patient_id": patient_id,
         "patient_info": patient_data,
         "full_reports": full_reports,
     }
+
 
 @router.post("/add_patient/") 
 async def add_patient(patient: PatientData): #✅
@@ -154,21 +163,46 @@ async def delete_link(link_id: str): #✅
         raise HTTPException(status_code=404, detail="Link not found")
     
 @router.delete("/delete-patient/{patient_id}")
-async def delete_link(patient_id: str): #✅
+async def delete_patient(patient_id: str):
     db = get_firestore_db()
 
-    # Get the reference to the document using the patient_id
+    # Get patient reference
     patient_ref = db.collection("patients").document(patient_id)
-    
-    # Check if the document exists before attempting to delete it
-    link_doc = patient_ref.get()
+    patient_doc = patient_ref.get()
 
-    if link_doc.exists:
-        # Delete the document
-        patient_ref.delete()
-        return {"message": "Patient deleted successfully"}
-    else:
-        raise HTTPException(status_code=404, detail="Link not found")
+    if not patient_doc.exists:
+        raise HTTPException(status_code=404, detail="Patient not found")
+
+    # Get all inspection notes linked to the patient
+    inspection_notes = db.collection("inspection_notes").where("patient_id", "==", patient_id).stream()
+    # Track mews_ids to delete them later 
+    mews_ids_to_delete = []
+
+    for note in inspection_notes:
+        note_data = note.to_dict()
+        mews_id = note_data.get("mews_id")
+
+        if mews_id:
+            mews_ids_to_delete.append(mews_id)
+
+        # Delete the inspection note document
+        db.collection("inspection_notes").document(note.id).delete()
+
+    # Delete all mews documents linked to the deleted notes
+    for mews_id in mews_ids_to_delete:
+        mews_ref = db.collection("mews").document(mews_id)
+        if mews_ref.get().exists:
+            mews_ref.delete()
+
+    # Delete all patient-user link records linked to this patient
+    patient_user_links = db.collection("patient_user_links").where("patient_id", "==", patient_id).stream()
+    for link in patient_user_links:
+        db.collection("patient_user_links").document(link.id).delete()
+
+    # Delete the patient document
+    patient_ref.delete()
+
+    return {"message": "Patient and all related records deleted successfully"}
     
 @router.get("/get-note/{mews_id}")
 async def get_inspection_note(mews_id: str): #✅

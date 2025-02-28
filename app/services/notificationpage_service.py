@@ -3,6 +3,7 @@ from app.firebase_db import get_firestore_db
 from datetime import datetime
 import json
 from app.model import MEWSHandling, InspectionsNote, NoteRequest, NotificationSchedule
+import pytz
 
 router = APIRouter()
 
@@ -44,13 +45,35 @@ def load_take_in(user_id: str): #✅
     return {'patients': patient_data_list}
 
 @router.post('/set_inspection_time/') 
-async def time_set(inspection_time: InspectionsNote): #✅
+async def time_set(inspection_time: InspectionsNote):  
     db = get_firestore_db()
 
     inspection_note = inspection_time.model_dump()
+    received_time = inspection_note["time"]
 
-    # Add patient to Firestore
+    # Debug: Print received time before conversion
+    print(f"🔥 Received Raw Time: {received_time} (Type: {type(received_time)})")
+
+    # Convert string to datetime if needed
+    if isinstance(received_time, str):
+        received_time = datetime.fromisoformat(received_time)  
+
+    # Ensure it's in UTC without converting again
+    if received_time.tzinfo is None:
+        received_time = received_time.replace(tzinfo=pytz.UTC)
+
+    # Force UTC to avoid timezone shifts
+    inspection_note["time"] = received_time.astimezone(pytz.UTC)
+
+    # Debug: Print time after processing
+    print(f"✅ Storing in Firestore: {inspection_note['time']} (UTC: {inspection_note['time'].utcoffset()})")
+
+    # 🔹 Keep Your Original Firestore Logic 🔹
     doc_ref = db.collection("inspection_notes").add(inspection_note)
+    mew_ref = db.collection("mews").add({})
+    
+    note_ref = db.collection("inspection_notes").document(doc_ref[1].id)
+    note_ref.update({"mews_id": mew_ref[1].id})
 
     return {"message": "inspection_notes added successfully", "inspection_notes_id": doc_ref[1].id}
 
@@ -58,14 +81,28 @@ async def time_set(inspection_time: InspectionsNote): #✅
 async def add_mews(mews_data: MEWSHandling, inspection_id: str):  # ✅
     db = get_firestore_db()
 
-    # Add patient to Firestore
-    mew_ref = db.collection("mews").add(mews_data.model_dump())
-
-    # Use the original data to set inspection_notes
+    # Ensure inspection document exists
     note_ref = db.collection("inspection_notes").document(inspection_id)
-    note_ref.update({"mews_id": mew_ref[1].id})
+    note_doc = note_ref.get()
+    
+    if not note_doc.exists:
+        return {"error": "Inspection note not found"}, 404
 
-    return {"message": "mews_data added successfully", "mews_id": mew_ref[1].id}
+    # Get existing MEWS document ID from inspection_notes
+    mews_id = note_doc.to_dict().get("mews_id")
+
+    if mews_id:
+        # Update existing MEWS document
+        mew_ref = db.collection("mews").document(mews_id)
+        mew_ref.update(mews_data.model_dump())
+    else:
+        # Create a new MEWS document and update the inspection note
+        new_mew_ref = db.collection("mews").add(mews_data.model_dump())
+        mews_id = new_mew_ref.id
+        note_ref.update({"mews_id": mews_id})
+
+    return {"message": "MEWS data updated successfully", "mews_id": mews_id}
+
 
 
 @router.post('/add_notes/{note_id}')
