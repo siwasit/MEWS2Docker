@@ -8,6 +8,7 @@ from app.utils.excel_decorator import ExcelDecorator, FirstRowDeleter, Decorator
 from app.utils.report_generate import generate_patient_report
 from fastapi.responses import FileResponse
 import os
+import uuid
 from openpyxl.styles import Border, Side
 from openpyxl import load_workbook
 from datetime import datetime
@@ -94,7 +95,6 @@ async def get_report_excel(patient_ids: dict, background_tasks: BackgroundTasks)
                         mews_dict = doc.to_dict()
                         mews_dict["mews_id"] = doc.id
                         mews_data.append(convert_firestore_timestamps(mews_dict))
-               
 
                 note_ref = db.collection('inspection_notes').where("patient_id", "==", patient_doc.id)
                 note_docs = list(note_ref.stream())
@@ -135,7 +135,7 @@ async def get_report_excel(patient_ids: dict, background_tasks: BackgroundTasks)
                         report_data.append([
                             row['time'], row['consciousness'], row['temperature'], row['heart_rate'],
                             row['respiratory_rate'], row['blood_pressure'], row['spo2'], row['urine'],
-                            row['mews'], '-', row['text'], row['auditor_name']
+                            row['mews'], row['cvp'], row['text'], row['auditor_name']
                         ])
 
                     
@@ -153,8 +153,14 @@ async def get_report_excel(patient_ids: dict, background_tasks: BackgroundTasks)
         if not all_reports_data: # If no report data is generated
             return {"message": "No report data found"}, 404
 
-        os.makedirs('temp', exist_ok=True)
-        filepath = "temp/all_patients_report.xlsx"  # Common filename for all reports
+        current_time = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+        # Generate a unique identifier using UUID
+        unique_id = uuid.uuid4().hex  # Generates a unique identifier
+
+        # Generate the report filename with a date-time pattern and unique identifier
+        filepath = f"temp/patient_report_{current_time}_{unique_id}.xlsx"
+
 
         with pd.ExcelWriter(filepath, engine='openpyxl') as writer:
             iters = []  # Collect sheet names and flags

@@ -58,22 +58,53 @@ async def time_set(inspection_time: InspectionsNote):
     if isinstance(received_time, str):
         received_time = datetime.fromisoformat(received_time)  
 
-    # Ensure it's in UTC without converting again
-    if received_time.tzinfo is None:
-        received_time = received_time.replace(tzinfo=pytz.UTC)
+    # # Ensure it's in UTC without converting again
+    # if received_time.tzinfo is None:
+    #     received_time = received_time.replace(tzinfo=pytz.UTC)
 
-    # Force UTC to avoid timezone shifts
-    inspection_note["time"] = received_time.astimezone(pytz.UTC)
+    # Check if the received time is naive and assign UTC+7 (Bangkok timezone)
+    if received_time.tzinfo is None:
+        bangkok_tz = pytz.timezone("Asia/Bangkok")
+        received_time = bangkok_tz.localize(received_time)  # Set timezone to UTC+7 (Bangkok time)
+
+    # Debug: Print time after conversion
+    print(f"✅ Storing in Firestore: {received_time} (Timezone: {received_time.tzinfo})")
+
+    # # Force UTC to avoid timezone shifts
+    # inspection_note["time"] = received_time.astimezone(pytz.UTC)
+
+    # Force UTC+7 timezone for saving in Firestore
+    inspection_note["time"] = received_time.astimezone(pytz.timezone("Asia/Bangkok"))
+
 
     # Debug: Print time after processing
     print(f"✅ Storing in Firestore: {inspection_note['time']} (UTC: {inspection_note['time'].utcoffset()})")
 
     # 🔹 Keep Your Original Firestore Logic 🔹
     doc_ref = db.collection("inspection_notes").add(inspection_note)
-    mew_ref = db.collection("mews").add({})
+    mew_ref = db.collection("mews").add({
+        "blood_pressure": "-",
+        "consciousness": "-",
+        "cvp": "-",
+        "heart_rate": "-",
+        "mews": "-",
+        "patient_id": inspection_time.patient_id,
+        "respiratory_rate": "-",
+        "spo2": "-",
+        "temperature": "-",
+        "urine": "-",
+        "is_assessed": False
+    })
+
     
     note_ref = db.collection("inspection_notes").document(doc_ref[1].id)
     note_ref.update({"mews_id": mew_ref[1].id})
+
+    note_ref.update({
+        "audit_by": inspection_time.audit_by,
+        "text": "-",
+    })
+
 
     return {"message": "inspection_notes added successfully", "inspection_notes_id": doc_ref[1].id}
 

@@ -1,20 +1,32 @@
 from fastapi import FastAPI, HTTPException, APIRouter
 from app.firebase_db import get_firestore_db
 from app.model import Users, UserUpdate
+from fastapi.responses import JSONResponse
+import firebase_admin
+from firebase_admin import credentials, auth
+from firebase_admin import firestore
+import bcrypt
 
 app = FastAPI()
 router = APIRouter()
 
+def hash_password(password: str):
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+
 @router.get("/account_load/{user_id}")
-def account_load(user_id: str): # ✅ 
+def account_load(user_id: str):
     db = get_firestore_db()
     user_ref = db.collection("users").document(user_id)
     user_doc = user_ref.get()
     
     if not user_doc.exists:
-        raise HTTPException(status_code=404, detail="Users not found")
+        raise HTTPException(status_code=404, detail="User not found")
     
-    return {"id": user_doc.id, **user_doc.to_dict()}
+    # Prepare the response dictionary
+    user_data = {"id": user_doc.id, **user_doc.to_dict()}
+    
+    # Return the response with proper UTF-8 encoding
+    return JSONResponse(content=user_data, headers={"Content-Type": "application/json; charset=utf-8"})
 
 @router.get("/users_load/{admin_id}")
 def users_load(admin_id: str): # ✅
@@ -36,20 +48,6 @@ def users_load(admin_id: str): # ✅
 
     return {"data": users_list}
 
-@router.post("/add_user")
-async def add_user(user: Users): # ✅
-    try:
-        db = get_firestore_db()
-        users_ref = db.collection("users")
-        
-        # ใช้ model_dump() แทน to_dict()
-        user_data = user.model_dump()
-        new_user_ref = users_ref.add(user_data)
-        
-        return {"message": "User added successfully", "user_id": new_user_ref[1].id}
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Failed to add user: {str(e)}")
-
 @router.get("/get_user_data/{user_id}") 
 async def get_user_data(user_id: str):  # ✅
     db = get_firestore_db()
@@ -61,24 +59,29 @@ async def get_user_data(user_id: str):  # ✅
     
     return {"id": user_doc.id, **user_doc.to_dict()}
 
-@router.post("/save_user")
-async def save_user(user_update: UserUpdate):
-    user = user_update.user
-    user_id = user_update.user_id
+@router.post("/save_user/{uid}")
+async def save_user(uid: str, user_update: Users):
+    user = user_update
+    # nurse_id = user_update.nurse_id
+
+    # Check if password is in the model and hash it if it exists
+    if user.password:
+        user.password = hash_password(user.password)
 
     db = get_firestore_db()
-    users_query = db.collection("users").where("nurse_id", "==", user_id).limit(1)
+    users_query = db.collection("users").where("nurse_id", "==", uid).limit(1)
     results = list(users_query.stream())
+    print(results)
 
     if not results:
         raise HTTPException(status_code=404, detail="User not found")
 
     user_ref = results[0].reference
-    user_ref.update(user.model_dump()) 
+    user_ref.update(user.model_dump())  # Update the user data with the hashed password
 
     return {"message": "User updated successfully"}
 
-@router.delete("/del_user/{user_id}")
+@router.delete("/del_user/{user_id}") #แก้ไขแล้ว
 async def del_user(user_id: str):
     db = get_firestore_db()
     users_query = db.collection("users").where("nurse_id", "==", user_id)
@@ -93,5 +96,17 @@ async def del_user(user_id: str):
     # Delete all matching users
     for user_doc in users_list:
         user_doc.reference.delete()
+
+    try:
+        # Try to find the Firebase UID from the Firestore document or use another method
+        # Assuming `user_doc.id` or another field contains the Firebase UID
+        firebase_uid = users_list[0].id  # If the Firestore doc ID is the Firebase UID
+        # You can change this to your specific UID field if needed
+
+        # Delete user from Firebase Authentication
+        auth.delete_user(firebase_uid)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error deleting Firebase user: {str(e)}")
+
 
     return {"message": "User(s) deleted successfully"}

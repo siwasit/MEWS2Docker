@@ -22,6 +22,52 @@ def get_patients():  # ✅
 
     return {"patients": all_patients}
 
+# @router.get("/report/{patient_id}")
+# def get_report(patient_id: str):  #✅ 
+#     db = get_firestore_db()
+
+#     # Fetch patient data from 'patients' collection
+#     patient_ref = db.collection('patients').document(patient_id)
+#     patient_doc = patient_ref.get()
+
+#     if not patient_doc.exists:
+#         raise HTTPException(status_code=404, detail="Patient not found")
+
+#     patient_data = patient_doc.to_dict()
+
+#     # Fetch related reports from 'mews' collection
+#     mews_ref = db.collection('mews').where("patient_id", "==", patient_id)
+#     mews_docs = mews_ref.stream()
+
+#     # Fetch related reports from 'inspection_notes' collection
+#     note_ref = db.collection('inspection_notes').where("patient_id", "==", patient_id)
+#     note_docs = note_ref.stream()
+
+#     # Convert mews documents into a list
+#     mews_reports = [{"mews_id": doc.id, **doc.to_dict()} for doc in mews_docs]
+
+#     # Convert note documents into a dictionary where mews_id is the key
+#     note_reports = [
+#         {**doc.to_dict(), "report_id": doc.id}  # Add report_id (the document ID)
+#         for doc in note_docs
+#     ]
+    
+#     # Convert note_reports into a dictionary where mews_id is the key
+#     note_dict = {note["mews_id"]: note for note in note_reports if "mews_id" in note}
+
+#     # Merge mews_reports with corresponding note_reports based on mews_id
+#     full_reports = [
+#         {**mews, **note_dict.get(mews["mews_id"], {})} for mews in mews_reports
+#     ]
+
+#     print(full_reports[0].get('time'))
+
+#     return {
+#         "patient_id": patient_id,
+#         "patient_info": patient_data,
+#         "full_reports": full_reports,
+#     }
+
 @router.get("/report/{patient_id}")
 def get_report(patient_id: str):  #✅ 
     db = get_firestore_db()
@@ -59,6 +105,25 @@ def get_report(patient_id: str):  #✅
     full_reports = [
         {**mews, **note_dict.get(mews["mews_id"], {})} for mews in mews_reports
     ]
+
+    # Convert the 'time' field to UTC+7 for display
+    bangkok_tz = pytz.timezone("Asia/Bangkok")
+
+    for report in full_reports:
+        if 'time' in report:
+            # Convert time to datetime object if it's not already
+            time_value = report['time']
+            if isinstance(time_value, str):
+                time_value = datetime.fromisoformat(time_value)
+
+            # Ensure the time is in UTC and convert to UTC+7
+            if time_value.tzinfo is None:
+                # If naive, assume it is in UTC
+                time_value = pytz.utc.localize(time_value)
+            # Convert to UTC+7 (Bangkok Time)
+            report['time'] = time_value.astimezone(bangkok_tz)
+
+    print(full_reports[0].get('time'))
 
     return {
         "patient_id": patient_id,
