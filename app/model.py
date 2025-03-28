@@ -39,6 +39,7 @@ class MEWSHandling(BaseModel):
     blood_pressure: str
     mews: str
     cvp: str
+    is_assessed: bool
 
 class Token(BaseModel):
     access_token: str

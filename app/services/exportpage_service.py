@@ -5,10 +5,11 @@ from fastapi.responses import StreamingResponse # type: ignore
 import pandas as pd # type: ignore
 import io
 from app.utils.excel_decorator import ExcelDecorator, FirstRowDeleter, Decorator
-from app.utils.report_generate import generate_patient_report
+# from app.utils.report_generate import generate_patient_report
 from fastapi.responses import FileResponse
 import os
 import uuid
+import openpyxl
 from openpyxl.styles import Border, Side
 from openpyxl import load_workbook
 from datetime import datetime
@@ -131,6 +132,14 @@ async def get_report_excel(patient_ids: dict, background_tasks: BackgroundTasks)
                         for user_id in auditor_ids if user_id is not None
                     }
                     merged_df["auditor_name"] = merged_df["audit_by"].map(auditor_docs)
+                    # print(f"{'-' * 50}\nBefore")
+                    # print(merged_df)
+                    
+                    # Drop all row that has is_assessed = False
+                    merged_df = merged_df[merged_df["is_assessed"] == True]
+                    # print(f"{'-' * 50}\nAfter")
+                    # print(merged_df)
+
                     for _, row in merged_df.iterrows():
                         report_data.append([
                             row['time'], row['consciousness'], row['temperature'], row['heart_rate'],
@@ -179,6 +188,15 @@ async def get_report_excel(patient_ids: dict, background_tasks: BackgroundTasks)
 
         decorator = ExcelDecorator(filepath)
         decorator.decorate()
+
+        wb = openpyxl.load_workbook(filepath)
+        ws = wb.active
+        # Iterate through all sheets
+        ws.delete_rows(1)  # Delete the first row
+        
+        # Save the modified file
+        wb.save(filepath)
+
 
         def iter_file():
             with open(filepath, mode="rb") as file:

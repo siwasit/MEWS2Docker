@@ -7,6 +7,8 @@ class ExcelDecorator:
 
     def decorate(self):
         wb = load_workbook(self.filepath)
+        # for sheet in wb.worksheets:
+        #     sheet
         ws = wb.active
         # ws.delete_rows(1)
 
@@ -22,7 +24,7 @@ class ExcelDecorator:
         last_row = ws.max_row  # This will get the last row with any content
 
         # Apply borders from A8 to L (all rows with content)
-        for row in range(7, last_row + 1):  # Start from row 7
+        for row in range(8, last_row + 1):  # Start from row 7
             for col in range(1, 13):  # Columns A (1) to L (12)
                 cell = ws.cell(row=row, column=col)
                 cell.border = thin_border
