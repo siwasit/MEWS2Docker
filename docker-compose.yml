@@ -4,8 +4,8 @@ services:
   fastapi:
     build: .
     ports:
-      - "8000:8000"
+      - "8080:8080"
     volumes:
       - .:/app  # Mounts the project directory to the container for live updates
     environment:
-      - GOOGLE_APPLICATION_CREDENTIALS=/app/firebase-credentials.json  # Firebase credentials path inside container
+      - GOOGLE_APPLICATION_CREDENTIALS=/app/mews-project-firebase-adminsdk-fbsvc-fc33822d8c.json  # Firebase credentials path inside container

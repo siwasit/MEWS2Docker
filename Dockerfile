@@ -34,11 +34,11 @@ COPY --from=builder /usr/local/lib/python3.9/site-packages /usr/local/lib/python
 COPY --from=builder /usr/local/bin /usr/local/bin
 
 # Copy the application code and credentials
-COPY firebase-credentials.json /app/firebase-credentials.json
+COPY mews-project-firebase-adminsdk-fbsvc-fc33822d8c.json /app/mews-project-firebase-adminsdk-fbsvc-fc33822d8c.json
 COPY . /app/
 
 # Set environment variables
-ENV FIREBASE_ADMINSDK="/app/firebase-credentials.json"
+ENV FIREBASE_ADMINSDK="/app/mews-project-firebase-adminsdk-fbsvc-fc33822d8c.json"
 
 # Run the application
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]

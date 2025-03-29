@@ -91,3 +91,7 @@ async def get_patient_stream():
 async def get_user_stream():
     """SSE endpoint for real-time user updates."""
     return StreamingResponse(listen_to_users(), media_type="text/event-stream")
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8080)

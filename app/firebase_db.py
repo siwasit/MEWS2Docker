@@ -7,6 +7,7 @@ load_dotenv()  # Load environment variables from .env file
 
 # Fetch the correct environment variable
 firebase_key_path = os.getenv("FIREBASE_ADMINSDK")
+print(firebase_key_path)
 
 if firebase_key_path is None:
     raise ValueError("FIREBASE_ADMINSDK environment variable not set!")
@@ -20,6 +21,8 @@ def get_firestore_db():
     if not firebase_admin._apps:  # Initialize Firebase only once
         cred = credentials.Certificate(firebase_key_path)  # Your Firebase JSON file
         firebase_admin.initialize_app(cred)
+
+        print(cred)
 
     if firestore_db is None:  # Initialize Firestore client only once
         firestore_db = firestore.client()

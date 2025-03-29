@@ -8,6 +8,7 @@ load_dotenv()  # Load environment variables from .env file
 
 # Fetch the correct environment variable
 firebase_key_path = os.getenv("FIREBASE_ADMINSDK")
+print('this is key path ', firebase_key_path)
 
 if firebase_key_path is None:
     raise ValueError("FIREBASE_ADMINSDK environment variable not set!")
