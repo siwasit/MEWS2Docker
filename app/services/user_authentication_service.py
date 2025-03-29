@@ -1,33 +1,26 @@
 from fastapi import FastAPI, HTTPException, APIRouter, Request, Response
 from firebase_admin import auth
-from google.oauth2 import service_account  # ✅ Fix
+from google.oauth2 import service_account
 from google.cloud import firestore
 import bcrypt
 import firebase_admin
 from firebase_admin import credentials
 from app.model import Users, UserAuth, CustomToken
-from dotenv import load_dotenv
-import os
-
-load_dotenv()  # Load environment variables from .env file
-
-# Fetch the correct environment variable
-firebase_key_path = os.getenv("FIREBASE_ADMINSDK")
-
-if firebase_key_path is None:
-    raise ValueError("FIREBASE_ADMINSDK environment variable not set!")
+from app.firebase_config import FIREBASE_CONFIG
 
 # Initialize Firebase
-# ✅ Load Firebase credentials
-firebase_cred = credentials.Certificate(firebase_key_path)
-firebase_admin.initialize_app(firebase_cred)
+if not firebase_admin._apps:
+    firebase_cred = credentials.Certificate(FIREBASE_CONFIG)
+    firebase_admin.initialize_app(firebase_cred)
 
 app = FastAPI()
 router = APIRouter()
 
-# ✅ Load Firestore credentials separately
-firestore_credentials = service_account.Credentials.from_service_account_file(firebase_key_path)
-db = firestore.Client(credentials=firestore_credentials)  # ✅ Fix
+# Initialize Firestore with project and credentials
+db = firestore.Client(
+    project=FIREBASE_CONFIG["project_id"],
+    credentials=service_account.Credentials.from_service_account_info(FIREBASE_CONFIG)
+)
 
 # SESSION_EXPIRE_TIME = 60 * 60 * 24 * 7  # 7 days in seconds
 SESSION_EXPIRE_TIME = 300
@@ -92,7 +85,6 @@ async def verify_session_cookie(session_token: CustomToken):
 
     try:
         decoded_claims = auth.verify_session_cookie(session_cookie, check_revoked=True)
-        # print(f"{decoded_claims: }")
         return decoded_claims
     except auth.InvalidSessionCookieError:
         raise HTTPException(status_code=401, detail="Session expired or invalid")
@@ -100,23 +92,13 @@ async def verify_session_cookie(session_token: CustomToken):
 @router.post("/create-session-cookie")
 async def create_session_cookie(custom_token: CustomToken, response: Response):
     try:
-        print(f"Received Token: {custom_token.id_token}")
-
         # Step 1: Verify the custom token using Firebase's method to get an ID token
         decoded_token = auth.verify_id_token(custom_token.id_token)
-        print(f"Decoded Token: {decoded_token}")
         uid = decoded_token['uid']
 
-        print(f"UID: {uid}")
+        # Step 2: Create the session cookie using the Firebase ID token
+        session_cookie = auth.create_session_cookie(custom_token.id_token, expires_in=SESSION_EXPIRE_TIME)
 
-        # Step 2: Create the session cookie using the Firebase ID token (use the token verified above)
-        try:
-            session_cookie = auth.create_session_cookie(custom_token.id_token, expires_in=SESSION_EXPIRE_TIME)
-            print(f"{session_cookie: }")
-        except Exception as e:
-            print(e)
-
-        print(f"Session cookie: {session_cookie}")
         # Step 3: Set session cookie in the response
         response.set_cookie(
             key="session",
@@ -130,7 +112,6 @@ async def create_session_cookie(custom_token: CustomToken, response: Response):
     
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
-
 
 @router.post("/logout")
 async def logout(response: Response):
