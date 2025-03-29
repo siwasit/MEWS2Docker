@@ -3,11 +3,27 @@ from fastapi import FastAPI, HTTPException, Header, Depends
 # from firebase_db import db, add_data, get_data, get_all_data, update_data, delete_data
 from app.firebase_db import get_firestore_db
 from app.services import exportpage_service, homepage_service, notificationpage_service, settingpage_service, user_authentication_service
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, JSONResponse
 import json
 import asyncio
 
 app = FastAPI()
+
+@app.get("/")
+async def root():
+    return JSONResponse({
+        "status": "ok",
+        "message": "MEWS2Docker API is running",
+        "endpoints": {
+            "home": "/home-fetch",
+            "authenticate": "/authenticate",
+            "notification": "/noti-fetch",
+            "export": "/expt-fetch",
+            "setting": "/sett-fetch",
+            "stream_patients": "/stream_patients",
+            "stream_users": "/stream_users"
+        }
+    })
 
 app.include_router(homepage_service.router, prefix="/home-fetch", tags=["home"])
 app.include_router(user_authentication_service.router, prefix="/authenticate", tags=["authenticate"])
@@ -91,7 +107,3 @@ async def get_patient_stream():
 async def get_user_stream():
     """SSE endpoint for real-time user updates."""
     return StreamingResponse(listen_to_users(), media_type="text/event-stream")
-
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8080)

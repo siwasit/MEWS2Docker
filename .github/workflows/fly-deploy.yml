@@ -15,4 +15,4 @@ jobs:
       - uses: superfly/flyctl-actions/setup-flyctl@master
       - run: flyctl deploy --remote-only
         env:
-          FLY_API_TOKEN: ${{ secrets.FLY_DEPLOY_SECRET }}
+          FLY_API_TOKEN: ${{ FlyV1 fm2_lJPECAAAAAAACHqdxBC7gLRMKqEX9hf0EJAEXst4wrVodHRwczovL2FwaS5mbHkuaW8vdjGWAJLOAA7KHB8Lk7lodHRwczovL2FwaS5mbHkuaW8vYWFhL3YxxDzWbkfBq6R+8jeaYSBNea4C0LZi8e643aS2h4xdxnOKtSqN+XXYYlndyjqZvZYBPP814SrmtpoB1ilDWtjEToC3qK2Cfn5DViDT8LxEfwo6wxQtnGXBOpeuZzkc/Svl1ts9vu8gai1GyoJWftKEG6gzZ3abHryQvp1udW7L0GdE7zOlCDwEPsZQpjbefw2SlAORgc4AbNd5HwWRgqdidWlsZGVyH6J3Zx8BxCDwMfOU6HhK5EYVqu+pVmjtaLFkrOY++R+3Itkw11ZHAQ==,fm2_lJPEToC3qK2Cfn5DViDT8LxEfwo6wxQtnGXBOpeuZzkc/Svl1ts9vu8gai1GyoJWftKEG6gzZ3abHryQvp1udW7L0GdE7zOlCDwEPsZQpjbef8QQoIu8Hk48ysIiC6TMxfiirMO5aHR0cHM6Ly9hcGkuZmx5LmlvL2FhYS92MZgEks5n57sqzwAAAAE+e1E4F84ADj1PCpHOAA49TwzEEGxnyH/o5dO92QzcNWzYUjbEIGBdQXFMzHFk2owzkGRLNjOzCL7nArL40zim6JZBJVM9 }}
