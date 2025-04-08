@@ -9,3 +9,52 @@ venv/
 .DS_Store
 Thumbs.db
 .env
+
+# Environment variables
+.env
+.env.*
+
+# Firebase service account
+mews-project-firebase-adminsdk-fbsvc-fc33822d8c.json
+
+# Fly.io configuration
+fly.toml
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environment
+venv/
+ENV/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db 
+fly.toml
+fly.toml
