@@ -2,10 +2,21 @@ from fastapi import APIRouter, HTTPException, Depends, Header # type: ignore
 from app.firebase_db import get_firestore_db
 from datetime import datetime
 import json
+from typing import Any
 from app.model import MEWSHandling, InspectionsNote, NoteRequest, NotificationSchedule
 import pytz
 
 router = APIRouter()
+
+def ensure_utf8(data: Any):
+    if isinstance(data, dict):
+        return {k: ensure_utf8(v) for k, v in data.items()}
+    elif isinstance(data, list):
+        return [ensure_utf8(item) for item in data]
+    elif isinstance(data, str):
+        return data.encode("utf-8", errors="replace").decode("utf-8")
+    else:
+        return data
 
 @router.get('/load_take_in/{user_id}')
 def load_take_in(user_id: str): #✅
@@ -109,7 +120,7 @@ async def time_set(inspection_time: InspectionsNote):
     return {"message": "inspection_notes added successfully", "inspection_notes_id": doc_ref[1].id}
 
 @router.post('/add_mews/{inspection_id}')
-async def add_mews(mews_data: MEWSHandling, inspection_id: str):  # ✅
+async def add_mews(mews_data: MEWSHandling, inspection_id: str):
     db = get_firestore_db()
 
     # Ensure inspection document exists
@@ -122,13 +133,20 @@ async def add_mews(mews_data: MEWSHandling, inspection_id: str):  # ✅
     # Get existing MEWS document ID from inspection_notes
     mews_id = note_doc.to_dict().get("mews_id")
 
+    # Ensure all strings in MEWS data are UTF-8 safe
+    utf8_mews_data = ensure_utf8(mews_data.model_dump())
+
     if mews_id:
         # Update existing MEWS document
         mew_ref = db.collection("mews").document(mews_id)
-        mew_ref.update(mews_data.model_dump())
+        mew_ref.update(utf8_mews_data)
+
+        new_ins_time = mews_data.assessed_time.astimezone(pytz.timezone("Asia/Bangkok"))
+
+        note_ref.update({"time": new_ins_time})
     else:
         # Create a new MEWS document and update the inspection note
-        new_mew_ref = db.collection("mews").add(mews_data.model_dump())
+        new_mew_ref = db.collection("mews").add(utf8_mews_data)
         mews_id = new_mew_ref.id
         note_ref.update({"mews_id": mews_id})
 

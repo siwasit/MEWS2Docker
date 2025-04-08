@@ -1,10 +1,22 @@
 from fastapi import APIRouter, HTTPException, Depends, Header
+from fastapi.responses import JSONResponse
 from app.firebase_db import get_firestore_db
 from app.model import PatientData, PatientUserLinks
 from datetime import datetime
 import pytz
 
 router = APIRouter()
+
+def make_serializable(obj):
+    if isinstance(obj, dict):
+        return {k: make_serializable(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [make_serializable(item) for item in obj]
+    elif isinstance(obj, datetime):
+        # Convert datetime to string in readable format
+        return obj.strftime('%Y-%m-%d %H:%M:%S')
+    else:
+        return obj
 
 @router.get("/")
 def get_patients():  # ✅ 
@@ -68,8 +80,19 @@ def get_patients():  # ✅
 #         "full_reports": full_reports,
 #     }
 
+def ensure_utf8(data):
+    if isinstance(data, dict):
+        return {k: ensure_utf8(v) for k, v in data.items()}
+    elif isinstance(data, list):
+        return [ensure_utf8(item) for item in data]
+    elif isinstance(data, str):
+        # Ensure UTF-8 encoding and then decode
+        return data.encode("utf-8", errors="replace").decode("utf-8")
+    else:
+        return data
+
 @router.get("/report/{patient_id}")
-def get_report(patient_id: str):  #✅ 
+def get_report(patient_id: str):
     db = get_firestore_db()
 
     # Fetch patient data from 'patients' collection
@@ -92,7 +115,7 @@ def get_report(patient_id: str):  #✅
     # Convert mews documents into a list
     mews_reports = [{"mews_id": doc.id, **doc.to_dict()} for doc in mews_docs]
 
-    # Convert note documents into a dictionary where mews_id is the key
+    # Convert note documents into a list and add the report_id (document ID)
     note_reports = [
         {**doc.to_dict(), "report_id": doc.id}  # Add report_id (the document ID)
         for doc in note_docs
@@ -111,26 +134,30 @@ def get_report(patient_id: str):  #✅
 
     for report in full_reports:
         if 'time' in report:
-            # Convert time to datetime object if it's not already
             time_value = report['time']
             if isinstance(time_value, str):
                 time_value = datetime.fromisoformat(time_value)
 
-            # Ensure the time is in UTC and convert to UTC+7
+            # Ensure the time is in UTC and convert to UTC+7 (Bangkok Time)
             if time_value.tzinfo is None:
                 # If naive, assume it is in UTC
                 time_value = pytz.utc.localize(time_value)
+            
             # Convert to UTC+7 (Bangkok Time)
-            report['time'] = time_value.astimezone(bangkok_tz)
+            report['time'] = time_value.astimezone(bangkok_tz).strftime('%Y-%m-%d %H:%M:%S')
 
-    print(full_reports[0].get('time'))
+    # Ensure all strings are UTF-8 safe
+    patient_data = make_serializable(patient_data)
+    full_reports = make_serializable(full_reports)
 
-    return {
-        "patient_id": patient_id,
-        "patient_info": patient_data,
-        "full_reports": full_reports,
-    }
-
+    return JSONResponse(
+        content={
+            "patient_id": patient_id,
+            "patient_info": patient_data,
+            "full_reports": full_reports,
+        },
+        headers={"Content-Type": "application/json; charset=utf-8"}
+    )
 
 @router.post("/add_patient/") 
 async def add_patient(patient: PatientData): #✅
