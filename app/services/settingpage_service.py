@@ -31,7 +31,6 @@ def account_load(user_id: str, user_data=Depends(verify_firebase_token)):
     # Return the response with proper UTF-8 encoding
     return JSONResponse(content=user_info, headers={"Content-Type": "application/json; charset=utf-8"})
 
-
 @router.get("/users_load/{admin_id}")
 def users_load(admin_id: str, user_data=Depends(verify_firebase_token)): # ✅
     db = get_firestore_db()
