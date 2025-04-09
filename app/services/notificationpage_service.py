@@ -1,4 +1,5 @@
 from fastapi import APIRouter, HTTPException, Depends, Header # type: ignore
+from app.firebase_auth import verify_firebase_token
 from app.firebase_db import get_firestore_db
 from datetime import datetime, timedelta, timezone
 import json
@@ -19,7 +20,7 @@ def ensure_utf8(data: Any):
         return data
 
 @router.get('/load_take_in/{user_id}')
-def load_take_in(user_id: str): #✅
+def load_take_in(user_id: str, user_data=Depends(verify_firebase_token)): #✅
     db = get_firestore_db()
     
     # Fetch user links for the nurse
@@ -56,7 +57,7 @@ def load_take_in(user_id: str): #✅
     return {'patients': patient_data_list}
 
 @router.post('/set_inspection_time/') 
-async def time_set(inspection_time: InspectionsNote):  
+async def time_set(inspection_time: InspectionsNote, user_data=Depends(verify_firebase_token)):  
     db = get_firestore_db()
 
     inspection_note = inspection_time.model_dump()
@@ -120,7 +121,7 @@ async def time_set(inspection_time: InspectionsNote):
     return {"message": "inspection_notes added successfully", "inspection_notes_id": doc_ref[1].id}
 
 @router.post('/add_mews/{inspection_id}')
-async def add_mews(mews_data: MEWSHandling, inspection_id: str):
+async def add_mews(mews_data: MEWSHandling, inspection_id: str, user_data=Depends(verify_firebase_token)):
     db = get_firestore_db()
 
     # Ensure inspection document exists
@@ -154,10 +155,8 @@ async def add_mews(mews_data: MEWSHandling, inspection_id: str):
         
     return {"message": "MEWS data updated successfully", "mews_id": mews_id}
 
-
-
 @router.post('/add_notes/{note_id}')
-async def add_notes(note_id: str, note: NoteRequest): #✅
+async def add_notes(note_id: str, note: NoteRequest, user_data=Depends(verify_firebase_token)): #✅
     db = get_firestore_db()
 
     # Define the collection and document path using the note_id
@@ -175,7 +174,7 @@ async def add_notes(note_id: str, note: NoteRequest): #✅
     return {"message": "Note updated successfully", "note_id": note_id}
     
 @router.post("/set_notification")
-async def set_notification(schedule: NotificationSchedule):
+async def set_notification(schedule: NotificationSchedule, user_data=Depends(verify_firebase_token)):
     db = get_firestore_db()
     user_ref = db.collection("notifications").document(schedule.user_id)
 

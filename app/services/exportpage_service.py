@@ -1,4 +1,5 @@
 from fastapi import APIRouter, HTTPException, Depends, Header, BackgroundTasks # type: ignore
+from app.firebase_auth import verify_firebase_token
 from app.firebase_db import get_firestore_db
 from app.model import PatientData, PatientIDRequest
 from fastapi.responses import StreamingResponse # type: ignore
@@ -46,7 +47,7 @@ def delete_file(file_path: str):
     os.remove(file_path)
 
 @router.get('/patient_load')
-def get_patients():  # ✅ 
+def get_patients(user_data=Depends(verify_firebase_token)):  # ✅ 
     # Retrieve user from Firestore
     db = get_firestore_db()  # Get Firestore DB client
     patients_ref = db.collection('patients')
@@ -61,14 +62,8 @@ def get_patients():  # ✅
 
     return {"patients": all_patients}
     
-# @router.get('/filter') # รับ JSON ID ของผู้ป่วย ที่ Filter เบื้องต้นได้
-# def filter(patients_filter: PatientFilter):
-#     db = get_firestore_db()
-#     #mews by id
-#     #patient by
-
 @router.post('/get_report_excel')  # Use POST for request body
-async def get_report_excel(patient_ids: dict, background_tasks: BackgroundTasks):
+async def get_report_excel(patient_ids: dict, background_tasks: BackgroundTasks, user_data=Depends(verify_firebase_token)):
     db = get_firestore_db()
     is_mews_and_note_empty: bool = False 
     
