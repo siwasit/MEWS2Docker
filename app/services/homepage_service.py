@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, Depends, Header
 from fastapi.responses import JSONResponse
+from app.firebase_auth import verify_firebase_token
 from app.firebase_db import get_firestore_db
 from app.model import PatientData, PatientUserLinks
 from datetime import datetime
@@ -34,52 +35,6 @@ def get_patients():  # ✅
 
     return {"patients": all_patients}
 
-# @router.get("/report/{patient_id}")
-# def get_report(patient_id: str):  #✅ 
-#     db = get_firestore_db()
-
-#     # Fetch patient data from 'patients' collection
-#     patient_ref = db.collection('patients').document(patient_id)
-#     patient_doc = patient_ref.get()
-
-#     if not patient_doc.exists:
-#         raise HTTPException(status_code=404, detail="Patient not found")
-
-#     patient_data = patient_doc.to_dict()
-
-#     # Fetch related reports from 'mews' collection
-#     mews_ref = db.collection('mews').where("patient_id", "==", patient_id)
-#     mews_docs = mews_ref.stream()
-
-#     # Fetch related reports from 'inspection_notes' collection
-#     note_ref = db.collection('inspection_notes').where("patient_id", "==", patient_id)
-#     note_docs = note_ref.stream()
-
-#     # Convert mews documents into a list
-#     mews_reports = [{"mews_id": doc.id, **doc.to_dict()} for doc in mews_docs]
-
-#     # Convert note documents into a dictionary where mews_id is the key
-#     note_reports = [
-#         {**doc.to_dict(), "report_id": doc.id}  # Add report_id (the document ID)
-#         for doc in note_docs
-#     ]
-    
-#     # Convert note_reports into a dictionary where mews_id is the key
-#     note_dict = {note["mews_id"]: note for note in note_reports if "mews_id" in note}
-
-#     # Merge mews_reports with corresponding note_reports based on mews_id
-#     full_reports = [
-#         {**mews, **note_dict.get(mews["mews_id"], {})} for mews in mews_reports
-#     ]
-
-#     print(full_reports[0].get('time'))
-
-#     return {
-#         "patient_id": patient_id,
-#         "patient_info": patient_data,
-#         "full_reports": full_reports,
-#     }
-
 def ensure_utf8(data):
     if isinstance(data, dict):
         return {k: ensure_utf8(v) for k, v in data.items()}
@@ -92,7 +47,7 @@ def ensure_utf8(data):
         return data
 
 @router.get("/report/{patient_id}")
-def get_report(patient_id: str):
+def get_report(patient_id: str, user_data=Depends(verify_firebase_token)):
     db = get_firestore_db()
 
     # Fetch patient data from 'patients' collection
@@ -160,7 +115,7 @@ def get_report(patient_id: str):
     )
 
 @router.post("/add_patient/") 
-async def add_patient(patient: PatientData): #✅
+async def add_patient(patient: PatientData, user_data=Depends(verify_firebase_token)): #✅
     db = get_firestore_db()
 
     utc_now = datetime.now(pytz.utc)
@@ -173,7 +128,7 @@ async def add_patient(patient: PatientData): #✅
     return {"message": "Patient added successfully", "patient_id": doc_ref[1].id}
 
 @router.get("/get_patient/{patient_id}")
-async def get_patient_data(patient_id: str):  #✅
+async def get_patient_data(patient_id: str, user_data=Depends(verify_firebase_token)):  #✅
     db = get_firestore_db()
     
     patient_ref = db.collection("patients").document(patient_id)
@@ -187,7 +142,7 @@ async def get_patient_data(patient_id: str):  #✅
     return {"patient_id": patient_id, "data": patient_data}
 
 @router.put("/update_patient/{patient_id}") #must 'post' every attributes
-async def update_patient_data(patient_id: str, patient: PatientData):  #✅
+async def update_patient_data(patient_id: str, patient: PatientData, user_data=Depends(verify_firebase_token)):  #✅
     db = get_firestore_db()
     
     # Get the reference to the existing patient document
@@ -204,7 +159,7 @@ async def update_patient_data(patient_id: str, patient: PatientData):  #✅
     return {"message": "Patient updated successfully", "patient_id": patient_id}
 
 @router.get("/get-links-by-user/{user_id}")
-async def get_links_by_user(user_id: str): #✅
+async def get_links_by_user(user_id: str, user_data=Depends(verify_firebase_token)): #✅
     db = get_firestore_db()
 
     # Query to fetch documents where the "uid" field matches the provided uid
@@ -223,7 +178,7 @@ async def get_links_by_user(user_id: str): #✅
     return {"message": "Links retrieved successfully", "data": all_links}
 
 @router.post("/take-in/")
-async def take_in(patient_user_link: PatientUserLinks): #✅
+async def take_in(patient_user_link: PatientUserLinks, user_data=Depends(verify_firebase_token)): #✅
     db = get_firestore_db()
 
     link_ref  = db.collection("patient_user_links").add(patient_user_link.model_dump())
@@ -238,7 +193,7 @@ async def take_in(patient_user_link: PatientUserLinks): #✅
     return {"message": "Links established successfully", "data": link_data}
 
 @router.delete("/delete-link/{link_id}")
-async def delete_link(link_id: str): #✅
+async def delete_link(link_id: str, user_data=Depends(verify_firebase_token)): #✅
     db = get_firestore_db()
 
     # Get the reference to the document using the link_id
@@ -255,7 +210,7 @@ async def delete_link(link_id: str): #✅
         raise HTTPException(status_code=404, detail="Link not found")
     
 @router.delete("/delete-patient/{patient_id}")
-async def delete_patient(patient_id: str):
+async def delete_patient(patient_id: str, user_data=Depends(verify_firebase_token)):
     db = get_firestore_db()
 
     # Get patient reference
@@ -297,7 +252,7 @@ async def delete_patient(patient_id: str):
     return {"message": "Patient and all related records deleted successfully"}
     
 @router.get("/get-note/{mews_id}")
-async def get_inspection_note(mews_id: str): #✅
+async def get_inspection_note(mews_id: str, user_data=Depends(verify_firebase_token)): #✅
     db = get_firestore_db()
 
     # Query to fetch the inspection note for the specified patient and inspection time
