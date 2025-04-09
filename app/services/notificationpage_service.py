@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Depends, Header # type: ignore
 from app.firebase_db import get_firestore_db
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import json
 from typing import Any
 from app.model import MEWSHandling, InspectionsNote, NoteRequest, NotificationSchedule
@@ -135,19 +135,22 @@ async def add_mews(mews_data: MEWSHandling, inspection_id: str):
 
     # Ensure all strings in MEWS data are UTF-8 safe
     utf8_mews_data = ensure_utf8(mews_data.model_dump())
-    new_ins_time = mews_data.assessed_time.astimezone(pytz.timezone("Asia/Bangkok"))
+
+    local_tz = timezone(timedelta(hours=7))
+    local_time = mews_data.assessed_time.replace(tzinfo=local_tz)
+    utc_time = local_time.astimezone(timezone.utc)
+
     if mews_id:
         # Update existing MEWS document
         mew_ref = db.collection("mews").document(mews_id)
         mew_ref.update(utf8_mews_data)
-        note_ref.update({"time": new_ins_time})
-        print(new_ins_time)
+        note_ref.update({"time": utc_time})
+        print(f'johnL {utc_time}')
     else:
         # Create a new MEWS document and update the inspection note
         new_mew_ref = db.collection("mews").add(utf8_mews_data)
         mews_id = new_mew_ref.id
-        note_ref.update({"mews_id": mews_id, "time": new_ins_time})
-        print(new_ins_time)
+        note_ref.update({"mews_id": mews_id, "time": utc_time})
         
     return {"message": "MEWS data updated successfully", "mews_id": mews_id}
 
