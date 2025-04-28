@@ -1,6 +1,5 @@
 from fastapi import FastAPI, HTTPException, Header, Depends
 # from firebase_auth import verify_firebase_token  # Firebase authentication
-# from firebase_db import db, add_data, get_data, get_all_data, update_data, delete_data
 from app.firebase_db import get_firestore_db
 from app.services import exportpage_service, homepage_service, notificationpage_service, settingpage_service, user_authentication_service
 from fastapi.responses import StreamingResponse, JSONResponse
