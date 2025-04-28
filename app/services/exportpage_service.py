@@ -161,9 +161,16 @@ async def get_report_excel(patient_ids: dict, background_tasks: BackgroundTasks,
 
         # Generate a unique identifier using UUID
         unique_id = uuid.uuid4().hex  # Generates a unique identifier
+        folder_name = 'temp'
 
+        # Create the folder if it doesn't exist, and don't raise an error if it does.
+        try:
+            os.makedirs(folder_name, exist_ok=True)
+            print(f"Folder '{folder_name}' created or already existed.")
+        except OSError as e:
+            print(f"An error occurred: {e}") # catch other OS errors
         # Generate the report filename with a date-time pattern and unique identifier
-        filepath = f"temp/patient_report_{current_time}_{unique_id}.xlsx"
+        filepath = f"{folder_name}/patient_report_{current_time}_{unique_id}.xlsx"
 
 
         with pd.ExcelWriter(filepath, engine='openpyxl') as writer:

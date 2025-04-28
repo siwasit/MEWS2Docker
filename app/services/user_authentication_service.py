@@ -1,7 +1,8 @@
-from fastapi import FastAPI, HTTPException, APIRouter, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, APIRouter, Request, Response
 from firebase_admin import auth
 from google.oauth2 import service_account
 from google.cloud import firestore
+from app.firebase_auth import verify_firebase_token
 import bcrypt
 import firebase_admin
 from firebase_admin import credentials
@@ -13,6 +14,12 @@ if not firebase_admin._apps:
     firebase_cred = credentials.Certificate(FIREBASE_CONFIG)
     firebase_admin.initialize_app(firebase_cred)
 
+# def cancel_scheduler_job():
+#     global scheduled_job
+#     if scheduled_job:
+#         scheduled_job.remove()  # Remove the scheduled job
+#         print("Scheduler job has been cancelled.")
+
 app = FastAPI()
 router = APIRouter()
 
@@ -23,7 +30,7 @@ db = firestore.Client(
 )
 
 # SESSION_EXPIRE_TIME = 60 * 60 * 24 * 7  # 7 days in seconds
-SESSION_EXPIRE_TIME = 300
+SESSION_EXPIRE_TIME = 60 * 60 * 24 * 7
 
 def hash_password(password: str):
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
@@ -36,7 +43,7 @@ async def signup(user: Users): # ✅
 
         # Step 2: Store user details in Firestore
         db.collection("users").document(user.nurse_id).set({
-            "uid": firebase_user.uid,
+            "nurse_id": firebase_user.uid,
             "fullname": user.fullname,
             "password": hash_password(user.password),  # Hashed password
             "role": user.role  # Assign user role
@@ -93,8 +100,7 @@ async def verify_session_cookie(session_token: CustomToken):
 async def create_session_cookie(custom_token: CustomToken, response: Response):
     try:
         # Step 1: Verify the custom token using Firebase's method to get an ID token
-        decoded_token = auth.verify_id_token(custom_token.id_token)
-        uid = decoded_token['uid']
+        auth.verify_id_token(custom_token.id_token)
 
         # Step 2: Create the session cookie using the Firebase ID token
         session_cookie = auth.create_session_cookie(custom_token.id_token, expires_in=SESSION_EXPIRE_TIME)
@@ -113,7 +119,40 @@ async def create_session_cookie(custom_token: CustomToken, response: Response):
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+# @router.post("/start-scheduler/")
+# async def start_scheduler_endpoint(custom_token: CustomToken):
+#     try:
+#         # Verify the Firebase ID token
+#         decoded_token = auth.verify_id_token(custom_token.id_token)
+        
+#         if not decoded_token:
+#             raise HTTPException(status_code=400, detail="Refresh token not found for the user.")
+        
+#         # Start the scheduler to refresh the token every 55 minutes
+#         start_scheduler(custom_token.id_token)
+
+#         return {"message": "Scheduler started successfully."}
+#     except Exception as e:
+#         raise HTTPException(status_code=400, detail=f"Error starting scheduler: {str(e)}")
+
 @router.post("/logout")
-async def logout(response: Response):
-    response.delete_cookie("session")  # Remove session cookie
-    return {"message": "Logged out successfully"}
+async def logout(response: Response, user_data=Depends(verify_firebase_token)):
+    """
+    Logs the user out by removing the session cookie, invalidating the ID token (if necessary),
+    and cancelling the scheduler job if it's running.
+    """
+    try:
+        # Securely delete the session cookie
+        response.delete_cookie("session", path="/", httponly=True, secure=True, samesite="Strict")
+        
+        # You have the decoded token in `user_data` from the `verify_firebase_token` dependency
+        uid = user_data.get("uid")
+
+        # Optional: Invalidate the Firebase ID token manually (the ID token will expire in 1 hour)
+        # Example: Uncomment the following line if you want to revoke the refresh token manually
+        auth.revoke_refresh_tokens(uid)
+        print(f"Token for UID {uid} would be revoked (if needed).")
+
+        return {"message": "Logged out successfully."}
+    except Exception as e:
+        raise HTTPException(status_code=401, detail=f"Error logging out: {str(e)}")

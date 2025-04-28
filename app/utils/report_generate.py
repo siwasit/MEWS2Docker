@@ -1,3 +1,4 @@
+import os
 from fastapi import HTTPException 
 from app.firebase_db import get_firestore_db
 import pandas as pd # type: ignore
@@ -23,7 +24,16 @@ def generate_patient_report(patient_ids, db):
         raise HTTPException(status_code=400, detail="No patient IDs provided")
 
     unique_id = uuid.uuid4().hex
-    file_path = f"temp/{unique_id}_patients_fullreport.xlsx"
+    folder_name = 'temp'
+
+        # Create the folder if it doesn't exist, and don't raise an error if it does.
+    try:
+        os.makedirs(folder_name, exist_ok=True)
+        print(f"Folder '{folder_name}' created or already existed.")
+    except OSError as e:
+        print(f"An error occurred: {e}") # catch other OS errors
+
+    file_path = f"{folder_name}/{unique_id}_patients_fullreport.xlsx"
 
     with pd.ExcelWriter(file_path, engine="openpyxl") as writer:
         for patient_id in patient_ids:
