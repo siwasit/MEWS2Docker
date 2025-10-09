@@ -36,7 +36,7 @@ def hash_password(password: str):
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 @router.post("/signup")
-async def signup(user: Users): # ✅
+async def signup(user: Users, user_data=Depends(verify_firebase_token)): 
     try:
         # Step 1: Manually create Firebase user with Custom UID
         firebase_user = auth.create_user(uid=user.nurse_id, password=user.password)

@@ -20,9 +20,6 @@ class Users(BaseModel):
     role: str
     fullname: str
 
-    # def __str__(self):
-    #     return f"{self.nurse_id} {self.password} {self.role} {self.fullname}"
-
 class UserUpdate(BaseModel):
     user: Users
     user_id: str
