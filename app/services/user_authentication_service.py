@@ -119,22 +119,6 @@ async def create_session_cookie(custom_token: CustomToken, response: Response):
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-# @router.post("/start-scheduler/")
-# async def start_scheduler_endpoint(custom_token: CustomToken):
-#     try:
-#         # Verify the Firebase ID token
-#         decoded_token = auth.verify_id_token(custom_token.id_token)
-        
-#         if not decoded_token:
-#             raise HTTPException(status_code=400, detail="Refresh token not found for the user.")
-        
-#         # Start the scheduler to refresh the token every 55 minutes
-#         start_scheduler(custom_token.id_token)
-
-#         return {"message": "Scheduler started successfully."}
-#     except Exception as e:
-#         raise HTTPException(status_code=400, detail=f"Error starting scheduler: {str(e)}")
-
 @router.post("/logout")
 async def logout(response: Response, user_data=Depends(verify_firebase_token)):
     """

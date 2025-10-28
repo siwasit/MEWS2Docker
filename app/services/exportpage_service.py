@@ -45,22 +45,6 @@ def enforce_datetime(df):
 def delete_file(file_path: str):
     """Function to delete the file."""
     os.remove(file_path)
-
-@router.get('/patient_load')
-def get_patients(user_data=Depends(verify_firebase_token)):  # ✅ 
-    # Retrieve user from Firestore
-    db = get_firestore_db()  # Get Firestore DB client
-    patients_ref = db.collection('patients')
-    patients = patients_ref.stream()
-
-    all_patients = []
-
-    for patient in patients:
-        patient_data = patient.to_dict()  # Convert document to dictionary
-        patient_data['patient_id'] = patient.id  # Include document ID if needed
-        all_patients.append(patient_data)
-
-    return {"patients": all_patients}
     
 @router.post('/get_report_excel')  # Use POST for request body
 async def get_report_excel(patient_ids: dict, background_tasks: BackgroundTasks, user_data=Depends(verify_firebase_token)):
