@@ -8,7 +8,7 @@ venv/
 # Optional: Ignore OS-specific files
 .DS_Store
 Thumbs.db
-.env
+env
 
 # Environment variables
 .env
